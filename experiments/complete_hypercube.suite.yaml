@@ -1,0 +1,15 @@
+name: complete_hypercube
+executable: alltoallv_benchmark
+output_path_option_name: "output-file"
+ncores: [16,32,64,128,256,512,1024,2048,4096,8192,16384]
+max_cores: 16384
+threads_per_rank: [1]
+omit_seed: true
+time_limit: 0:05:00
+inputs:
+  - generator: generic
+    name: a2a
+config:
+ - algorithm: [hypercube]
+   iterations: [10]
+   num-elements-per-worker: [1000, 10000, 100000, 1000000, 10000000]

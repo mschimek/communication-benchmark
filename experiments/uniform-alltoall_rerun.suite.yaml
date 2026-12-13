@@ -1,0 +1,33 @@
+name: uniform-alltoall_rerun
+# Uniform all-to-all: MPI_Alltoall (automatic selection and the four Intel MPI
+# variants via I_MPI_ADJUST_ALLTOALL) against our pairwise exchange, hypercube
+# and 2D/3D grid, on power-of-two rank counts (required by the hypercube).
+# Every run sweeps the message sizes 1..10, 20..100, 200..1000 MPI_INTs,
+# each with 2 warm-up and 10 timed iterations.
+#
+# Largest run (16384 ranks, 1000 ints per message): about 65 MB per buffer;
+# send, recv, the check's reference and the hypercube's scratch buffers take
+# about 330 MB per rank, i.e. about 16 GB per node with 48 ranks per node.
+executable: alltoall_benchmark
+output_path_option_name: "output-file"
+ncores: [16,32,64,128,256,512,1024,2048,4096,8192,16384]
+max_cores: 16384
+threads_per_rank: [1]
+omit_seed: true
+time_limit: 00:05:00
+inputs:
+  - generator: generic
+    name: a2a
+config:
+ - algorithm: [alltoall, pairwise, hypercube]
+   iterations: [10]
+   warmup: [2]
+ - algorithm: [alltoall]
+   iterations: [10]
+   warmup: [2]
+   ENV:
+     I_MPI_ADJUST_ALLTOALL: [1, 2, 3, 4]
+ - algorithm: [grid]
+   grid-dims: [2, 3]
+   iterations: [10]
+   warmup: [2]

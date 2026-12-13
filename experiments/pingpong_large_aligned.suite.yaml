@@ -1,0 +1,17 @@
+name: pingpong_large_aligned
+# Point-to-point ping-pong latency between PE 0 and PE 48 of a 768-rank job
+# (on 48-core nodes with block placement: the first PE of the next node); all
+# other ranks stay idle. Every round trip is timed on its own.
+executable: pingpong_benchmark
+output_path_option_name: "output-file"
+ncores: [768]
+threads_per_rank: [1]
+omit_seed: true
+time_limit: 00:04:00
+inputs:
+  - generator: generic
+    name: pingpong_osu-warmup
+config:
+ - sender: [0]
+   receiver: [48]
+   max-size: [16777216]

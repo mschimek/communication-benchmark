@@ -1,0 +1,28 @@
+name: complete
+executable: alltoallv_benchmark
+output_path_option_name: "output-file"
+ncores: [48,96,192,384,768,1536,3072,6144,12288]
+max_cores: 12288
+threads_per_rank: [1]
+omit_seed: true
+time_limit: 0:05:00
+job_time_limit: 0:45:00
+inputs:
+  - generator: generic
+    name: a2a
+config:
+ - algorithm: [alltoallv]
+   iterations: [10]
+   num-elements-per-worker: [1000, 10000, 100000, 1000000, 10000000]
+ - algorithm: [alltoallv]
+   iterations: [10]
+   num-elements-per-worker: [1000, 10000, 100000, 1000000, 10000000]
+   ENV:
+     I_MPI_ADJUST_ALLTOALLV: [1, 2]
+ - algorithm: [pairwise, two_phase]
+   iterations: [10]
+   num-elements-per-worker: [1000, 10000, 100000, 1000000, 10000000]
+ - algorithm: [grid2d, grid3d]
+   grid-topology-aware: [false, true]
+   iterations: [10]
+   num-elements-per-worker: [1000, 10000, 100000, 1000000, 10000000]

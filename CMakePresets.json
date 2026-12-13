@@ -1,0 +1,28 @@
+{
+  "version": 8,
+  "configurePresets": [
+    {
+      "name": "dev",
+      "generator": "Unix Makefiles",
+      "binaryDir": "build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "experiments",
+      "generator": "Unix Makefiles",
+      "binaryDir": "build-$env{SLURMD_NODENAME}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "KAMPING_ASSERTION_LEVEL": "none",
+        "CMAKE_CXX_FLAGS": "-march=native -DKASSERT_ASSERTION_LEVEL=0 -DSPDLOG_ACTIVE_LEVEL=SPDLOG_LEVEL_INFO"
+      }
+    }
+  ],
+  "buildPresets": [
+    { "name": "dev", "configurePreset": "dev" },
+    { "name": "experiments", "configurePreset": "experiments" }
+  ]
+}
