@@ -197,38 +197,6 @@ std::vector<T, Alloc> exchange_blocks(Communicator const& comm,
 
 }  // namespace two_phase_internal
 
-// All-to-all with nonuniform message sizes by reduction to two (almost)
-// uniform exchanges (Sanders et al., "Sequential and Parallel Algorithms and
-// Data Structures", Sec. 13.6.3).
-//
-// Every message m_ij (PE i -> PE j) is chopped into p pieces m_ijk of size
-// floor(|m_ij|/p) or ceil(|m_ij|/p); piece m_ijk travels from PE i to PE j via
-// PE k. Which pieces get the extra element is decided by a per-sender cursor
-// that starts at i and advances by |m_ij| mod p after each message, so the
-// extra elements of consecutive messages are dealt round-robin over the
-// intermediates and every phase-1 block of PE i carries floor(N_i/p) or
-// ceil(N_i/p) elements, N_i = sum_j |m_ij|. Within a message, the pieces are
-// contiguous segments in the order of k, so PE j reassembles m_ij by
-// concatenating the pieces it receives from k = 0, ..., p-1.
-//
-//   phase 1: PE i sends to PE k the block {m_ijk : j}
-//   phase 2: PE k sends to PE j the block {m_ijk : i}
-//
-// The blocks carry a sparse header: the number of entries and an (id, size)
-// pair per non-empty piece (id = destination j in phase 1, source i in phase
-// 2), padded to a whole element. The header volume is thus bounded by the
-// number of non-empty pieces, min(p^2, N_i + p) entries per PE, instead of p^2
-// for the dense header of the book. As the blocks are self-describing, no
-// recv counts are needed up front.
-//
-// Both phases pad all blocks to the global maximum block size (one
-// MPI_Allreduce each), so each is a uniform exchange of p blocks with
-// MPI_Alltoall, called with `type`.
-//
-// Header and payload are copied as raw bytes into element buffers, so `type`
-// must be contiguous (size == extent == sizeof(T)). Interface and result
-// layout as a2a::mpi_alltoallv (`Allocator` is also used for the internal
-// buffers).
 template <typename Allocator = void,
           std::ranges::contiguous_range SendBuf,
           typename Communicator,

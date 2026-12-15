@@ -21,45 +21,8 @@
 
 namespace a2a {
 
-// Classical (single-threaded) hypercube all-to-all, generalized to irregular
-// message sizes and arbitrary element types.
-//
-// Every PE maintains a set M of messages m_ij it still has to deliver. In
-// iteration k = d-1, ..., 0 (with p = 2^d) PE i sends all messages whose
-// destination j differs from i in bit k to its partner i XOR 2^k and receives
-// the partner's corresponding messages. After iteration k, all messages
-// destined for a k-dimensional subcube reside somewhere in that subcube, so
-// after the last iteration every PE holds exactly the messages addressed to it.
-// This needs O(log p) startups (instead of p - 1 for direct delivery) at the
-// cost of moving each element log(p)/2 times on average.
-//
-// Message layout: every PE always holds exactly p (possibly empty) messages,
-// p/2 of which are exchanged per round. Before the round on bit k, PE i holds
-// the messages with
-//   src = (any bits above k, i's bits k..0)   -> 2^(d-k-1) choices, index a
-//   dst = (i's bits above k, any bits k..0)   -> 2^(k+1) choices, index b
-// in slot b * A + a (A = 2^(d-k-1)), where b = dst mod 2^(k+1) and a
-// collects the already-processed source bits in the order they were added.
-// The messages leaving in this round (bit k of b differs from i's) thus form
-// one contiguous half of the slots, and both partners agree on the order of
-// the exchanged slots. Only the element counts of these p/2 messages have to
-// be sent along with the payload -- source and destination are implicit. Each
-// round therefore performs two exchanges (counts, then payload of known
-// size). After the last round, a is the bit-reversed source rank. As in
-// a2a::pairwise_alltoallv, each exchange posts the receive before a blocking
-// send and then waits for the receive.
-//
-// The counts (metadata) are sent dense: the p/2 counts of the outgoing slots,
-// i.e. p/2 ints per round, independent of how many slots are empty.
-//
-// Messages are not moved locally except for sending: a slot is a descriptor
-// (pointer, count) into the input buffer or into the receive buffer of some
-// round, so a round only packs its p/2 outgoing messages into the send buffer
-// and permutes the p descriptors. The receive buffers are kept until the end,
-// so the internal buffers hold about log(p)/2 times the local input size.
-//
-// Requires a power-of-two number of PEs. Interface and result layout as
-// a2a::mpi_alltoallv (`Allocator` is also used for the internal buffers).
+// Hypercube all-to-all (p must be a power of two): for each bit k, PE i sends
+// partner i XOR 2^k all held messages whose destination differs in bit k.
 template <typename Allocator = void,
           std::ranges::contiguous_range SendBuf,
           typename Communicator,
@@ -86,8 +49,9 @@ std::vector<T, Alloc> hypercube_alltoallv(
   }
   std::size_t const half = p / 2;
 
-  // Initial message set: slot = destination rank (A = 1), pointing into the
-  // input buffer.
+  // Every PE always holds p messages, one per slot, as (pointer, count). The
+  // slots are grouped by destination, with one slot per source in each group.
+  // Initially, slot = destination rank, pointing into the input buffer.
   T const* const send_data = std::ranges::data(send_buf);
   std::vector<T const*> ptrs(p);
   std::vector<int> counts(send_counts.begin(), send_counts.end());
@@ -103,11 +67,11 @@ std::vector<T, Alloc> hypercube_alltoallv(
   std::vector<T const*> recv_ptrs(half);
   std::vector<T const*> new_ptrs(p);
   std::vector<int> new_counts(p);
-  std::size_t src_slots = 1;  // A
+  std::size_t src_slots = 1;  // slots (sources) per destination
   for (std::size_t bit = half; bit > 0; bit >>= 1) {
     int const partner = static_cast<int>(rank ^ bit);
     bool const my_bit = (rank & bit) != 0;
-    // `bit` is the top bit of b, i.e. it selects the half of the slots.
+    // The upper half of the slots holds the destinations with `bit` set.
     std::size_t const send_lo = my_bit ? 0 : half;
     std::size_t const keep_lo = my_bit ? half : 0;
 
@@ -120,8 +84,7 @@ std::vector<T, Alloc> hypercube_alltoallv(
       pack_out = std::copy_n(ptrs[slot], counts[slot], pack_out);
     }
 
-    // send(i XOR 2^k, M_s) || receive(i XOR 2^k, M_r): first the counts,
-    // then the payload, whose size is then known.
+    // Exchange the counts first, then the payload, whose size is then known.
     {
       kmp::Request request;
       comm.irecv(kmp::recv_buf(std::span<int>(recv_counts)),
@@ -160,10 +123,8 @@ std::vector<T, Alloc> hypercube_alltoallv(
 
     T const* recv_ptr = recv_data.data();
 
-    // M := M_r ∪ M \ M_s. For each remaining destination group b', the new
-    // source index is a' = srcbit * A + a, i.e. the kept slots (srcbit = my
-    // bit) and the received slots (srcbit = partner's bit) of group b' are
-    // concatenated in the order of their source bit.
+    // Merge the kept and the received messages: for each remaining destination,
+    // the sources with `bit` unset come before those with `bit` set.
     for (std::size_t slot = 0; slot < half; slot++) {
       recv_ptrs[slot] = recv_ptr;
       recv_ptr += recv_counts[slot];
@@ -193,8 +154,8 @@ std::vector<T, Alloc> hypercube_alltoallv(
     src_slots *= 2;
   }
 
-  // All p messages are addressed to this PE; slot a holds the message from
-  // the source whose rank is a bit-reversed. Lay them out by source rank.
+  // All p messages are now addressed to this PE; the source rank of a message
+  // is its slot index bit-reversed. Lay them out by source rank.
   int const num_bits = std::countr_zero(p);
   auto const source_of = [&](std::size_t slot) {
     std::size_t source = 0;

@@ -10,29 +10,8 @@
 
 namespace a2a {
 
-// Hypercube all-to-all for p = 2^d PEs: d rounds, one per bit k of the rank
-// (highest bit first). In the round on bit k, PE i sends the p/2 messages
-// whose destination differs from i in bit k to its partner i XOR 2^k (as one
-// message, with MPI_Sendrecv) and receives the partner's corresponding p/2
-// messages. This needs log p startups (instead of p - 1 for direct delivery)
-// at the cost of moving every element log(p)/2 times on average.
-//
-// Message slots: PE i holds p messages in slots j = 0, ..., p-1. Before the
-// round on bit k, slot j holds the message from source i XOR (the bits of j
-// above k) to destination i XOR (the bits of j at or below k). Initially slot
-// j holds the input message for destination i XOR j. In the round on bit k,
-// exactly the slots with bit k set leave, and the partner's message of the
-// same slot j takes their place, which maintains the invariant. After the
-// last round, slot j holds the message from source i XOR j. Both partners
-// send their slots in increasing order, so no metadata is needed.
-//
-// Local copies: per round, the outgoing slots are packed into one buffer and
-// the incoming ones unpacked into the slots. The first round reads the slots
-// directly from `send` and the last round writes them directly to `recv`
-// (ordered by source), so the kept slots are copied only in these two rounds.
-//
-// Interface as a2a::mpi_alltoall; the slots and the message buffers live in
-// `ws`.
+// Hypercube all-to-all (p must be a power of two): for each bit k, PE i sends
+// partner i XOR 2^k all held messages whose destination differs in bit k.
 template <typename T>
 void hypercube_alltoall(MPI_Comm comm,
                         std::span<T const> send,

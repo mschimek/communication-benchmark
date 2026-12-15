@@ -3,7 +3,7 @@ name: uniform-alltoall_rerun
 # variants via I_MPI_ADJUST_ALLTOALL) against our pairwise exchange, hypercube
 # and 2D/3D grid, on power-of-two rank counts (required by the hypercube).
 # Every run sweeps the message sizes 1..10, 20..100, 200..1000 MPI_INTs,
-# each with 2 warm-up and 10 timed iterations.
+# each with 10 timed iterations and no warm-up (as the alltoallv suites).
 #
 # Largest run (16384 ranks, 1000 ints per message): about 65 MB per buffer;
 # send, recv, the check's reference and the hypercube's scratch buffers take
@@ -21,13 +21,10 @@ inputs:
 config:
  - algorithm: [alltoall, pairwise, hypercube]
    iterations: [10]
-   warmup: [2]
  - algorithm: [alltoall]
    iterations: [10]
-   warmup: [2]
    ENV:
      I_MPI_ADJUST_ALLTOALL: [1, 2, 3, 4]
  - algorithm: [grid]
    grid-dims: [2, 3]
    iterations: [10]
-   warmup: [2]

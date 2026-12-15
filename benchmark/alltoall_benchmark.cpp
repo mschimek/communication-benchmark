@@ -68,10 +68,10 @@ int main(int argc, char* argv[]) {
   app.add_option("--grid-dims", grid_dims,
                  "grid: number of dimensions k (balanced via MPI_Dims_create)")
       ->check(CLI::PositiveNumber);
-  std::size_t iterations = 20;
+  std::size_t iterations = 10;
   app.add_option("-i,--iterations", iterations,
                  "Timed iterations per message size");
-  std::size_t warmup = 2;
+  std::size_t warmup = 0;
   app.add_option("--warmup", warmup,
                  "Untimed iterations per message size before the timed ones");
   std::string output_file = "stdout";
